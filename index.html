@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Bingo Center</title>
+    <!-- Tailwind CSS v4 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Canvas Confetti CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <!-- Telegram Web App SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            background: linear-gradient(145deg, #180a2e 0%, #0c041d 50%, #060210 100%);
+            color: #ffffff;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            min-height: 100vh;
+        }
+        .glass-card {
+            background: rgba(26, 15, 56, 0.88);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 35px 0 rgba(0, 0, 0, 0.45);
+        }
+        .btn-gold {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
+            box-shadow: 0 4px 20px rgba(245, 158, 11, 0.35);
+        }
+        .btn-green {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35);
+        }
+        .btn-red {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 4px 15px rgba(220, 38, 38, 0.35);
+        }
+        .btn-bingo {
+            background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #f59e0b 100%);
+            box-shadow: 0 6px 25px rgba(236, 72, 153, 0.55);
+            animation: pulse-bingo 1.5s infinite;
+        }
+        @keyframes pulse-bingo {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+        .daubed-cell {
+            background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%) !important;
+            color: #000000 !important;
+            font-weight: 900 !important;
+            border: 1px solid #fde68a !important;
+            transform: scale(0.96);
+        }
+        .winning-cell {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+            color: #ffffff !important;
+            font-weight: 900 !important;
+            border: 2px solid #ffffff !important;
+            animation: win-bounce 0.8s infinite alternate !important;
+        }
+        @keyframes win-bounce {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.08); }
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between min-h-screen pb-16 select-none">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xl backdrop-blur-md hidden transition-all">
+        <span id="toast-text">Toast Message</span>
+    </div>
+
+    <!-- Top Navigation Header -->
+    <header class="flex items-center justify-between px-4 py-3 bg-[#0f0724]/90 backdrop-blur-md border-b border-white/10 sticky top-0 z-40">
+        <div class="flex items-center space-x-2">
+            <button onclick="goBack(); playSound('click');" id="back-btn" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-sm hidden transition">
+                ←
+            </button>
+            <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center font-black text-black text-xs shadow-md shadow-amber-500/30">
+                B
+            </div>
+            <span class="font-extrabold text-base tracking-wide" data-i18n="appTitle">Online Bingo Center</span>
+        </div>
+        <div class="flex items-center space-x-2">
+            <!-- Balance Chip -->
+            <button onclick="switchTab('wallet'); playSound('click');" id="header-balance-chip" class="flex items-center space-x-1 bg-amber-500/20 border border-amber-500/40 text-amber-300 px-2.5 py-1 rounded-full text-xs font-bold transition active:scale-95">
+                <span>👛</span>
+                <span id="header-balance-val">340</span>
+                <span class="text-[10px]">ETB</span>
+            </button>
+            <!-- Audio Toggle -->
+            <button onclick="toggleAudio();" id="audio-toggle-btn" class="p-1.5 rounded-lg bg-white/10 text-amber-400 text-xs border border-white/10" title="Toggle Sound">
+                🔊
+            </button>
+            <!-- Global Language Selector Dropdown -->
+            <select id="global-lang-select" onchange="changeLanguage(this.value)" class="bg-black/60 border border-white/15 text-xs text-amber-400 font-bold rounded-lg px-2 py-1 focus:outline-none cursor-pointer">
+                <option value="en">English</option>
+                <option value="am">አማርኛ</option>
+                <option value="tg">ትግርኛ</option>
+                <option value="om">Afaan Oromoo</option>
+            </select>
+        </div>
+    </header>
+
+    <!-- Main Dynamic Content Container -->
+    <main class="flex-1 flex flex-col p-3 max-w-md mx-auto w-full relative">
+
+        <!-- WINNER ANNOUNCEMENT MODAL OVERLAY -->
+        <div id="winner-modal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center hidden">
+            <div class="glass-card max-w-sm w-full rounded-3xl p-6 border-2 border-amber-500/50 shadow-2xl relative overflow-hidden">
+                <div class="text-5xl mb-3 animate-bounce">🏆</div>
+                <h2 data-i18n="bingoWinnerTitle" class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-200 tracking-wider mb-1">
+                    BINGO WINNER!
+                </h2>
+                <p data-i18n="bingoWinnerSubtitle" class="text-xs text-gray-300 mb-5">The round has been successfully claimed!</p>
+                
+                <div class="bg-black/50 w-full rounded-2xl p-4 space-y-3 mb-6 border border-amber-500/30">
+                    <div>
+                        <div data-i18n="winnerNameLabel" class="text-[10px] uppercase font-bold text-gray-400">Winner Name</div>
+                        <div id="winner-name-text" class="font-black text-base text-white">Besufkad M.</div>
+                    </div>
+                    <div class="flex justify-around pt-2 border-t border-white/10">
+                        <div>
+                            <div data-i18n="winningCardLabel" class="text-[10px] uppercase font-bold text-gray-400">Winning Card</div>
+                            <div id="winner-card-text" class="font-black text-amber-400 text-sm">#42</div>
+                        </div>
+                        <div>
+                            <div data-i18n="prizeWonLabel" class="text-[10px] uppercase font-bold text-gray-400">Prize Won</div>
+                            <div id="winner-prize-text" class="font-black text-emerald-400 text-sm">656 ETB</div>
+                        </div>
+                    </div>
+                    <div class="pt-2 border-t border-white/10">
+                        <div data-i18n="patternLabel" class="text-[10px] uppercase font-bold text-gray-400">Winning Pattern</div>
+                        <div id="winner-pattern-text" class="font-bold text-cyan-300 text-xs">⭐ Full Horizontal Line</div>
+                    </div>
+                </div>
+
+                <button onclick="startNewRound(); playSound('click');" data-i18n="playNextRoundBtn" class="w-full btn-gold text-black font-extrabold py-3.5 rounded-xl text-sm transition-transform active:scale-95">
+                    Play Next Round ➔
+                </button>
+            </div>
+        </div>
+
+        <!-- PAGE 1: Login Screen -->
+        <div id="login-view" class="w-full glass-card rounded-3xl p-6 text-center my-auto shadow-2xl relative overflow-hidden">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-600 shadow-xl shadow-amber-500/30 mb-3">
+                <span class="text-black font-black text-2xl tracking-tighter">B75</span>
+            </div>
+            <h1 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-200 tracking-wider mb-1">
+                ONLINE BINGO
+            </h1>
+            <p data-i18n="loginSubtitle" class="text-xs text-gray-300 mb-6">Log in to start winning BINGO!</p>
+
+            <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4 text-left">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Phone Number</label>
+                    <input type="text" id="input-phone" value="0920041868" placeholder="Phone Number" required
+                        class="w-full bg-black/50 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-amber-400">
+                </div>
+                <div class="relative">
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Password</label>
+                    <input type="password" id="password-field" value="123456" placeholder="Password" required
+                        class="w-full bg-black/50 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-amber-400">
+                    <button type="button" onclick="togglePassword()" class="absolute right-3.5 top-8 text-gray-400 hover:text-white">
+                        👁️
+                    </button>
+                </div>
+
+                <button type="submit" data-i18n="joinGameBtn" class="w-full btn-gold text-black font-extrabold py-3.5 rounded-xl transition-transform active:scale-95 text-sm">
+                    Join Game
+                </button>
+            </form>
+
+            <div class="mt-4 text-xs text-gray-400">
+                <span data-i18n="noAccountText">Don't have an account?</span> 
+                <a href="javascript:void(0)" onclick="showToast('Registration is automatic on login!');" class="text-amber-400 font-bold hover:underline" data-i18n="registerNowText">Register Now</a>
+            </div>
+
+            <div class="mt-6 pt-5 border-t border-white/10">
+                <button onclick="handleTelegramAuth(); playSound('click');" class="w-full flex items-center justify-center space-x-2 border border-sky-500/40 bg-sky-600/15 hover:bg-sky-600/25 text-sky-300 font-bold py-3 rounded-xl transition text-xs">
+                    <span>✈️</span>
+                    <span data-i18n="telegramAuthText">Continue with Telegram</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- PAGE 2: Dashboard Home / Game Selection Screen -->
+        <div id="dashboard-view" class="tab-content w-full space-y-4 my-auto hidden">
+            <!-- Game Introduction Description Box -->
+            <div class="glass-card rounded-2xl p-4 border border-purple-500/30 shadow-xl">
+                <div class="flex items-center space-x-2 mb-1">
+                    <span class="text-amber-400 text-base">🔥</span>
+                    <h2 data-i18n="welcomeHeaderTitle" class="font-extrabold text-sm text-amber-300">Online Bingo Center Arena</h2>
+                    <span class="bg-emerald-500/20 text-emerald-300 text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-500/40 animate-pulse">LIVE</span>
+                </div>
+                <p data-i18n="welcomeHeaderDesc" class="text-xs text-gray-300 leading-relaxed">
+                    Experience the ultimate multi-language live bingo game in Ethiopia. Pick your cards, watch the automated numbers call out live, and claim your massive derash prizes instantly!
+                </p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 text-center shadow-xl space-y-2.5">
+                <div class="text-amber-400 font-extrabold text-xs mb-3 flex items-center justify-center space-x-2 uppercase tracking-wider">
+                    <span>🪙</span>
+                    <span data-i18n="chooseStakeTitle">Choose Your Stake</span>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2.5">
+                    <button onclick="openCardSelection(10); playSound('click');" class="w-full btn-green text-white font-extrabold py-3.5 px-4 rounded-xl text-base flex items-center justify-between transition-transform active:scale-95">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-7 h-7 rounded-lg bg-black/30 flex items-center justify-center text-xs font-black text-amber-300">10</span>
+                            <span data-i18n="play10Btn">Play 10 ETB</span>
+                        </div>
+                        <span class="bg-amber-400 text-black text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Popular</span>
+                    </button>
+                    <button onclick="openCardSelection(25); playSound('click');" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold py-3.5 px-4 rounded-xl text-base flex items-center justify-between transition-transform active:scale-95">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-7 h-7 rounded-lg bg-black/30 flex items-center justify-center text-xs font-black text-amber-300">25</span>
+                            <span>Play 25 ETB</span>
+                        </div>
+                        <span>➔</span>
+                    </button>
+                    <button onclick="openCardSelection(50); playSound('click');" class="w-full bg-gradient-to-r from-purple-600 to-indigo-700 hover:from-purple-500 hover:to-indigo-600 text-white font-extrabold py-3.5 px-4 rounded-xl text-base flex items-center justify-between transition-transform active:scale-95">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-7 h-7 rounded-lg bg-black/30 flex items-center justify-center text-xs font-black text-amber-300">50</span>
+                            <span>Play 50 ETB</span>
+                        </div>
+                        <span>➔</span>
+                    </button>
+                    <button onclick="openCardSelection(100); playSound('click');" class="w-full bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-black font-extrabold py-3.5 px-4 rounded-xl text-base flex items-center justify-between transition-transform active:scale-95">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-7 h-7 rounded-lg bg-black/30 flex items-center justify-center text-xs font-black text-white">100</span>
+                            <span>Play 100 ETB (VIP)</span>
+                        </div>
+                        <span class="text-xs">🏆</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="glass-card rounded-2xl p-4 text-center">
+                <div class="grid grid-cols-3 gap-2 divide-x divide-white/10">
+                    <div>
+                        <div class="text-xl font-black text-white tracking-tight">48.2k</div>
+                        <div data-i18n="activePlayersLabel" class="text-[10px] text-gray-400 mt-0.5 uppercase tracking-wider font-semibold">Players</div>
+                    </div>
+                    <div>
+                        <div class="text-xl font-black text-white tracking-tight">72.4k</div>
+                        <div data-i18n="gamesPlayedLabel" class="text-[10px] text-gray-400 mt-0.5 uppercase tracking-wider font-semibold">Games</div>
+                    </div>
+                    <div>
+                        <div class="text-xl font-black text-white tracking-tight">850+</div>
+                        <div data-i18n="winnersTodayLabel" class="text-[10px] text-gray-400 mt-0.5 uppercase tracking-wider font-semibold">Winners</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 3: 500 Playing Cards Selection Screen -->
+        <div id="cards-view" class="w-full space-y-3 my-auto hidden">
+            <div class="glass-card rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 data-i18n="selectCardsTitle" class="font-black text-base text-amber-400 leading-tight">Select Bingo Cards</h2>
+                        <p class="text-xs text-gray-300"><span data-i18n="stakePrefix">Stake:</span> <span id="selected-stake-label" class="font-bold text-emerald-400">10 ETB</span> / card</p>
+                    </div>
+                    <div class="text-right">
+                        <span id="selected-count" class="bg-amber-500/20 border border-amber-500 text-amber-400 text-xs px-3 py-1 rounded-full font-black">0 Selected</span>
+                    </div>
+                </div>
+
+                <!-- Quick Pick Actions -->
+                <div class="flex items-center space-x-1.5 mt-3 pt-3 border-t border-white/10">
+                    <button onclick="quickPick(1); playSound('click');" class="flex-1 py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold text-gray-200">+1 Quick</button>
+                    <button onclick="quickPick(3); playSound('click');" class="flex-1 py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold text-gray-200">+3 Quick</button>
+                    <button onclick="quickPick(5); playSound('click');" class="flex-1 py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold text-gray-200">+5 Quick</button>
+                    <button onclick="clearSelectedCards(); playSound('click');" data-i18n="clearBtn" class="py-1.5 px-3 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/25 text-xs font-bold">Clear</button>
+                </div>
+            </div>
+
+            <!-- Search Card Input -->
+            <div class="flex space-x-2">
+                <input type="text" id="card-search" placeholder="Search card # (1-500)..." oninput="filterCards()"
+                    class="flex-1 bg-black/50 border border-white/15 rounded-xl px-4 py-2.5 text-xs text-white placeholder-gray-400 focus:outline-none focus:border-amber-400">
+            </div>
+
+            <!-- Scrollable 500 Cards Grid -->
+            <div class="glass-card rounded-2xl p-3 h-[300px] overflow-y-auto shadow-inner">
+                <div id="cards-grid" class="grid grid-cols-5 gap-2">
+                    <!-- Dynamic 500 Cards -->
+                </div>
+            </div>
+
+            <button onclick="confirmCardSelection(); playSound('click');" class="w-full btn-green text-white font-extrabold py-3.5 rounded-xl text-sm flex items-center justify-center space-x-2 transition-transform active:scale-95 shadow-xl">
+                <span data-i18n="confirmJoinMatch">Confirm & Join Match</span> (<span id="total-stake-btn">0 ETB</span>)
+            </button>
+        </div>
+
+        <!-- PAGE 4: Live Game Room Screen -->
+        <div id="game-room-view" class="w-full space-y-2.5 hidden">
+            <!-- Top Status Summary Bar -->
+            <div class="glass-card rounded-xl p-2.5 flex items-center justify-between text-xs shadow-xl">
+                <div>
+                    <div data-i18n="roomPlayersLabel" class="text-gray-400 text-[10px] uppercase font-bold">Players</div>
+                    <div class="font-black text-white text-sm">84</div>
+                </div>
+                <div class="text-center">
+                    <div data-i18n="roomBetLabel" class="text-gray-400 text-[10px] uppercase font-bold">Bet</div>
+                    <div id="game-bet-label" class="font-black text-white text-sm">10 ETB</div>
+                </div>
+                <div class="text-center">
+                    <div data-i18n="roomDerashLabel" class="text-amber-400 text-[10px] uppercase font-bold">Derash Prize</div>
+                    <div id="game-derash-label" class="font-black text-amber-300 text-sm">672 ETB</div>
+                </div>
+                <div class="text-amber-400 text-lg">🏆</div>
+            </div>
+
+            <!-- Card Swapper Strip (if multiple cards chosen) -->
+            <div id="multi-card-tabs" class="flex items-center space-x-1.5 overflow-x-auto py-1 hidden">
+                <!-- Injected tabs -->
+            </div>
+
+            <!-- Main Layout Split: Board Left / Caller Panel Right -->
+            <div class="grid grid-cols-12 gap-2">
+                <!-- Left: 5x5 Bingo Card Board -->
+                <div class="col-span-7 glass-card rounded-2xl p-2 flex flex-col justify-between shadow-xl">
+                    <div class="flex justify-between items-center mb-1 px-1">
+                        <span id="active-card-tag" class="text-[10px] text-amber-300 font-black bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/30">Card #42</span>
+                        <button onclick="toggleDaubMode()" id="daub-mode-btn" class="text-[9px] text-emerald-300 font-bold bg-emerald-500/20 border border-emerald-500/40 px-1.5 py-0.5 rounded-full">
+                            Auto-Daubing
+                        </button>
+                    </div>
+                    <!-- Column Headers B-I-N-G-O -->
+                    <div class="grid grid-cols-5 gap-1 mb-1 text-center font-black text-xs">
+                        <div class="bg-blue-600 py-1 rounded text-white shadow-sm">B</div>
+                        <div class="bg-amber-500 py-1 rounded text-black shadow-sm">I</div>
+                        <div class="bg-emerald-600 py-1 rounded text-white shadow-sm">N</div>
+                        <div class="bg-orange-600 py-1 rounded text-white shadow-sm">G</div>
+                        <div class="bg-purple-600 py-1 rounded text-white shadow-sm">O</div>
+                    </div>
+                    <!-- Dynamically Generated 5x5 Number Matrix Grid -->
+                    <div id="bingo-board-grid" class="grid grid-cols-5 gap-1 text-center text-xs font-bold">
+                        <!-- Injected via JavaScript -->
+                    </div>
+                    <div id="live-pattern-badge" class="text-[9px] text-center text-amber-300 font-black mt-1 py-0.5 bg-amber-500/10 rounded hidden animate-pulse">
+                        ⭐ Line Match Ready!
+                    </div>
+                </div>
+
+                <!-- Right: Active Caller & Watch Mode Panel -->
+                <div class="col-span-5 flex flex-col justify-between space-y-2">
+                    <!-- Recent Numbers Bar -->
+                    <div class="glass-card rounded-xl p-1.5">
+                        <div class="text-[9px] text-gray-400 uppercase font-bold flex justify-between mb-1">
+                            <span>Recent Balls</span>
+                            <span id="called-count-text" class="text-amber-400">0/75</span>
+                        </div>
+                        <div class="flex items-center justify-between space-x-1" id="recent-numbers-bar">
+                            <div class="w-6 h-6 rounded-full bg-amber-400 text-black font-black flex items-center justify-center text-[9px] shadow" id="recent-0">-</div>
+                            <div class="w-6 h-6 rounded-full bg-purple-600 text-white font-black flex items-center justify-center text-[9px]" id="recent-1">-</div>
+                            <div class="w-6 h-6 rounded-full bg-emerald-600 text-white font-black flex items-center justify-center text-[9px]" id="recent-2">-</div>
+                            <div class="w-6 h-6 rounded-full bg-blue-600 text-white font-black flex items-center justify-center text-[9px]" id="recent-3">-</div>
+                        </div>
+                    </div>
+
+                    <!-- Main Called Number Bubble Container -->
+                    <div class="glass-card rounded-xl p-2.5 flex flex-col items-center justify-center relative overflow-hidden shadow-2xl border border-amber-500/30">
+                        <div id="current-call-bubble" class="w-14 h-14 rounded-full btn-gold flex flex-col items-center justify-center text-black font-black shadow-lg border-2 border-white/80 transition-all transform scale-100">
+                            <span id="current-call-letter" class="text-[9px] leading-none uppercase text-black/80 font-black">--</span>
+                            <span id="current-call-num" class="text-lg leading-none font-black">--</span>
+                        </div>
+                    </div>
+
+                    <!-- Auto Toggle Row -->
+                    <div class="bg-black/50 border border-white/10 rounded-xl p-1.5 flex items-center justify-between text-xs">
+                        <button onclick="toggleAutoBot(); playSound('click');" class="flex items-center space-x-1 text-[10px] font-extrabold text-emerald-300">
+                            <span id="auto-state-icon">⏸️</span>
+                            <span id="auto-state-text">Auto ON</span>
+                        </button>
+                        <button onclick="manualCallNextBall(); playSound('click');" id="manual-next-btn" class="bg-purple-600 hover:bg-purple-500 text-white text-[9px] font-bold px-2 py-0.5 rounded shadow">
+                            Next ➔
+                        </button>
+                    </div>
+
+                    <!-- BINGO CLAIM BUTTON -->
+                    <button onclick="claimBingo(); playSound('win');" data-i18n="bingoClaimBtn" class="w-full btn-bingo text-white font-black py-3 rounded-2xl text-xs tracking-wider uppercase transition active:scale-95 shadow-2xl">
+                        🎉 BINGO!
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bottom Game Controls -->
+            <div class="flex items-center justify-between pt-1">
+                <button onclick="leaveGame(); playSound('click');" data-i18n="leaveMatchBtn" class="btn-red text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1 transition active:scale-95">
+                    <span>➔ LEAVE</span>
+                </button>
+                <button onclick="resetBotGame(); playSound('click');" data-i18n="refreshBtn" class="bg-black/50 border border-white/15 text-gray-300 font-bold px-4 py-2 rounded-xl text-xs flex items-center space-x-1 transition active:scale-95">
+                    <span>↻ REFRESH</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- PAGE 5: History Screen -->
+        <div id="history-view" class="tab-content w-full space-y-3 my-auto hidden">
+            <div class="flex items-center justify-between mb-1">
+                <h2 data-i18n="matchHistoryTitle" class="font-extrabold text-base text-amber-400">Match History Log</h2>
+                <span data-i18n="pastRoundsSubtitle" class="text-xs text-gray-400">Past Rounds</span>
+            </div>
+
+            <div class="glass-card rounded-2xl p-3 h-[380px] overflow-y-auto space-y-2" id="history-list-container">
+                <!-- Dynamically populated history logs -->
+            </div>
+        </div>
+
+        <!-- PAGE 6: Pocket / Wallet Screen -->
+        <div id="wallet-view" class="tab-content w-full space-y-3 my-auto hidden">
+            <!-- Balance Card -->
+            <div class="glass-card rounded-2xl p-4 text-center border border-amber-500/30">
+                <div class="text-xs text-gray-300 font-semibold" data-i18n="profileBalanceLabel">Wallet Balance</div>
+                <div class="text-3xl font-black text-amber-400 mt-1">
+                    <span id="wallet-balance-val">340</span> <span class="text-base text-amber-300">ETB</span>
+                </div>
+            </div>
+
+            <!-- Top Sub-Navigation Tabs: Deposit / Withdraw / History -->
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="switchWalletSubTab('deposit'); playSound('click');" id="wtab-deposit" class="py-2.5 rounded-xl font-bold text-xs flex flex-col items-center justify-center space-y-1 bg-purple-600 text-white shadow-lg shadow-purple-900/40">
+                    <span class="text-base">📥</span>
+                    <span data-i18n="walletTabDeposit">Deposit</span>
+                </button>
+                <button onclick="switchWalletSubTab('withdraw'); playSound('click');" id="wtab-withdraw" class="py-2.5 rounded-xl font-medium text-xs flex flex-col items-center justify-center space-y-1 bg-black/40 border border-white/10 text-gray-300 hover:text-white">
+                    <span class="text-base">📤</span>
+                    <span data-i18n="walletTabWithdraw">Withdraw</span>
+                </button>
+                <button onclick="switchWalletSubTab('whistory'); playSound('click');" id="wtab-whistory" class="py-2.5 rounded-xl font-medium text-xs flex flex-col items-center justify-center space-y-1 bg-black/40 border border-white/10 text-gray-300 hover:text-white">
+                    <span class="text-base">🕒</span>
+                    <span data-i18n="walletTabHistory">History</span>
+                </button>
+            </div>
+
+            <!-- Deposit Sub-Page Content -->
+            <div id="wcontent-deposit" class="space-y-3">
+                <div class="glass-card rounded-2xl p-4 space-y-3">
+                    <div>
+                        <h2 data-i18n="paymentDetailsTitle" class="text-sm font-extrabold text-white mb-0.5">Payment Details</h2>
+                        <p data-i18n="paymentDetailsSubtitle" class="text-xs text-gray-300">Please transfer the amount to one of the following accounts:</p>
+                    </div>
+
+                    <!-- Telebirr Account Card -->
+                    <div class="bg-black/50 border border-amber-500/30 rounded-xl p-3 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-extrabold text-xs text-amber-400">Telebirr Account</span>
+                            <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold">Instant Automatic</span>
+                        </div>
+                        <div class="text-xs text-gray-300">
+                            <span data-i18n="accountNameLabel">Account Name:</span> <span class="text-white font-bold">Getnet Mesfin</span>
+                        </div>
+                        <div class="flex items-center justify-between pt-1 border-t border-white/10">
+                            <div>
+                                <div data-i18n="accountNumberLabel" class="text-[10px] text-gray-400">Account Number:</div>
+                                <div class="font-mono font-black text-sm text-white">0920041868</div>
+                            </div>
+                            <button onclick="copyToClipboard('0920041868', 'Telebirr number copied!'); playSound('click');" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30 text-xs font-bold transition active:scale-95">
+                                📋 Copy
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- CBE Account Card -->
+                    <div class="bg-black/50 border border-amber-500/30 rounded-xl p-3 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-extrabold text-xs text-amber-400">Commercial Bank of Ethiopia (CBE)</span>
+                            <span class="text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded-full font-bold">CBE Birr / Bank</span>
+                        </div>
+                        <div class="text-xs text-gray-300">
+                            <span data-i18n="accountNameLabel">Account Name:</span> <span class="text-white font-bold">Getnet Mesfin Birhane</span>
+                        </div>
+                        <div class="flex items-center justify-between pt-1 border-t border-white/10">
+                            <div>
+                                <div data-i18n="accountNumberLabel" class="text-[10px] text-gray-400">Account Number:</div>
+                                <div class="font-mono font-black text-sm text-white">1000591011182</div>
+                            </div>
+                            <button onclick="copyToClipboard('1000591011182', 'CBE number copied!'); playSound('click');" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30 text-xs font-bold transition active:scale-95">
+                                📋 Copy
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Deposit Confirmation Form -->
+                <form onsubmit="handleDepositSubmit(event)" class="glass-card rounded-2xl p-4 space-y-3">
+                    <h3 class="text-xs font-extrabold text-amber-400 uppercase tracking-wider">Confirm Transfer</h3>
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">Deposited Amount (ETB)</label>
+                        <input type="number" id="deposit-amount-input" value="100" min="10" required
+                            class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-300 mb-1">Transaction ID / Reference SMS</label>
+                        <input type="text" id="deposit-ref-input" placeholder="e.g. TXN94821034" required
+                            class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                    <button type="submit" class="w-full btn-green text-white font-extrabold py-3 rounded-xl text-xs transition active:scale-95 shadow-md">
+                        Submit Deposit Confirmation
+                    </button>
+                </form>
+            </div>
+
+            <!-- Withdraw Sub-Page Content -->
+            <form id="wcontent-withdraw" onsubmit="handleWithdrawSubmit(event)" class="glass-card rounded-2xl p-4 space-y-3.5 hidden">
+                <h2 data-i18n="withdrawFundsTitle" class="text-sm font-extrabold text-white">Withdraw Funds</h2>
+                <div class="space-y-3">
+                    <div>
+                        <label data-i18n="payoutMethodLabel" class="text-xs text-gray-300 block mb-1">Select Payout Method</label>
+                        <select id="withdraw-method" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 cursor-pointer">
+                            <option value="Telebirr">Telebirr (Instant)</option>
+                            <option value="CBE">Commercial Bank of Ethiopia (CBE)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label data-i18n="accPhoneLabel" class="text-xs text-gray-300 block mb-1">Account / Phone Number</label>
+                        <input type="text" id="withdraw-account" placeholder="Enter account or phone number" required
+                            class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label data-i18n="amountEtbLabel" class="text-xs text-gray-300 block mb-1">Amount (ETB)</label>
+                        <input type="number" id="withdraw-amount" placeholder="Min 50 ETB" min="50" required
+                            class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                    <button type="submit" data-i18n="submitWithdrawalBtn" class="w-full btn-gold text-black font-extrabold py-3.5 rounded-xl text-xs transition active:scale-95 shadow-lg">
+                        Submit Withdrawal Request
+                    </button>
+                </div>
+            </form>
+
+            <!-- Wallet History Sub-Page Content -->
+            <div id="wcontent-whistory" class="glass-card rounded-2xl p-4 space-y-2 hidden">
+                <h2 data-i18n="transactionLogsTitle" class="text-sm font-extrabold text-white mb-2">Transaction Logs</h2>
+                <div id="wallet-tx-list" class="space-y-2 text-xs">
+                    <!-- Dynamic TX items -->
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 7: Immersive Profile Screen & Referral Program -->
+        <div id="profile-view" class="tab-content w-full space-y-3 my-auto hidden">
+            <!-- User Header Card -->
+            <div class="glass-card rounded-2xl p-4 text-center space-y-2.5 relative overflow-hidden shadow-xl">
+                <div data-i18n="vipPlayerBadge" class="absolute top-3 right-3 bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[10px] px-2 py-0.5 rounded-full font-black uppercase">
+                    VIP Player
+                </div>
+                <div class="w-16 h-16 rounded-full mx-auto overflow-hidden border-2 border-amber-400 shadow-md">
+                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=faces" alt="Avatar" class="w-full h-full object-cover">
+                </div>
+                <div>
+                    <h2 class="font-black text-base text-white">Besufkad Mesfin</h2>
+                    <p class="text-xs text-gray-400 font-mono">+251 920 041 868 • @EthioBingoWinner</p>
+                </div>
+
+                <!-- Key Stat Metrics Grid -->
+                <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-center">
+                    <div class="bg-black/30 rounded-xl p-2">
+                        <div class="text-xs font-black text-amber-400" id="profile-balance-val">340 ETB</div>
+                        <div data-i18n="profileBalanceLabel" class="text-[9px] text-gray-400 uppercase">Balance</div>
+                    </div>
+                    <div class="bg-black/30 rounded-xl p-2">
+                        <div class="text-xs font-black text-emerald-400" id="profile-wins-val">18 Wins</div>
+                        <div data-i18n="profileVictoriesLabel" class="text-[9px] text-gray-400 uppercase">Victories</div>
+                    </div>
+                    <div class="bg-black/30 rounded-xl p-2">
+                        <div class="text-xs font-black text-cyan-400">32%</div>
+                        <div data-i18n="profileWinRateLabel" class="text-[9px] text-gray-400 uppercase">Win Rate</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Referral Program Card -->
+            <div class="glass-card rounded-2xl p-4 space-y-3 shadow-xl">
+                <div>
+                    <h3 class="font-extrabold text-sm text-white">🎁 Referral Program</h3>
+                    <p class="text-[11px] text-gray-300">Invite friends to play with us and earn 10% cash bonus on their first deposit!</p>
+                </div>
+
+                <div class="bg-black/50 border border-amber-500/30 rounded-xl p-3 space-y-2">
+                    <div class="text-xs font-bold text-amber-400">Your Referral Link</div>
+                    <div class="flex items-center justify-between bg-black/60 border border-white/10 rounded-lg p-2 space-x-2">
+                        <span class="text-xs text-gray-300 font-mono truncate">https://t.me/EthioBingoBot?start=ethio_besu123</span>
+                        <button onclick="copyToClipboard('https://t.me/EthioBingoBot?start=ethio_besu123', 'Referral link copied!'); playSound('click');" class="px-2.5 py-1 rounded bg-amber-400 hover:bg-amber-300 text-black text-xs font-bold flex items-center space-x-1 shrink-0">
+                            📋 Copy
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-gray-400 leading-relaxed">You earn 10% of your referrals' first deposit when they join the game.</p>
+                </div>
+
+                <!-- Referral Stats -->
+                <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div class="bg-black/40 border border-white/5 rounded-xl p-2">
+                        <div class="font-black text-white text-sm">8</div>
+                        <div class="text-[9px] text-gray-400">Total Invites</div>
+                    </div>
+                    <div class="bg-black/40 border border-white/5 rounded-xl p-2">
+                        <div class="font-black text-emerald-400 text-sm">5</div>
+                        <div class="text-[9px] text-gray-400">Active Invites</div>
+                    </div>
+                    <div class="bg-black/40 border border-white/5 rounded-xl p-2">
+                        <div class="font-black text-amber-300 text-sm">240 ETB</div>
+                        <div class="text-[9px] text-gray-400">Earnings</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile Menu Options -->
+            <div class="glass-card rounded-2xl p-3 space-y-2 text-xs">
+                <div class="bg-black/30 border border-white/5 rounded-xl p-3 flex items-center justify-between">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="text-base">🌐</span>
+                        <span data-i18n="menuLanguage" class="font-medium text-white">Language</span>
+                    </div>
+                    <select onchange="changeLanguage(this.value); playSound('click');" class="bg-black/50 border border-white/10 text-xs text-amber-400 font-bold rounded-lg px-2 py-1 focus:outline-none profile-lang-dropdown">
+                        <option value="en">English</option>
+                        <option value="am">አማርኛ</option>
+                        <option value="tg">ትግርኛ</option>
+                        <option value="om">Afaan Oromoo</option>
+                    </select>
+                </div>
+
+                <div onclick="showToast('Security: 2FA & Telegram token verified'); playSound('click');" class="bg-black/30 hover:bg-black/50 border border-white/5 rounded-xl p-3 flex items-center justify-between cursor-pointer transition">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="text-base">🔒</span>
+                        <span data-i18n="menuSecurity" class="font-medium text-white">Security & Password</span>
+                    </div>
+                    <span class="text-gray-400">›</span>
+                </div>
+
+                <div onclick="handleLogoutUser(); playSound('click');" class="bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 rounded-xl p-3 flex items-center justify-between cursor-pointer transition text-red-400 font-bold">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="text-base">🚪</span>
+                        <span data-i18n="menuLogout">Log Out Account</span>
+                    </div>
+                    <span>›</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 8: How To Play Screen -->
+        <div id="howto-view" class="tab-content w-full space-y-3 my-auto hidden">
+            <div class="glass-card rounded-2xl p-4 space-y-3 shadow-xl">
+                <div class="flex items-center space-x-2">
+                    <span class="text-amber-400 text-lg">📖</span>
+                    <h2 data-i18n="howToPlayTitle" class="font-extrabold text-base text-amber-400">How to Play Ethio Bingo</h2>
+                </div>
+                <div class="space-y-2.5 text-xs text-gray-300 leading-relaxed">
+                    <div class="bg-black/40 border border-white/5 rounded-xl p-3 space-y-1">
+                        <div class="font-bold text-amber-400" data-i18n="htpStep1Title">1. Select Your Cards & Stake</div>
+                        <p data-i18n="htpStep1Desc">Choose your betting stake (e.g., 10 ETB) and pick your preferred bingo card numbers from 1 to 500.</p>
+                    </div>
+                    <div class="bg-black/40 border border-white/5 rounded-xl p-3 space-y-1">
+                        <div class="font-bold text-emerald-400" data-i18n="htpStep2Title">2. Automated Number Calling</div>
+                        <p data-i18n="htpStep2Desc">Numbers from 1 to 75 are called live on your screen. The auto-daubing system marks matches on your board instantly.</p>
+                    </div>
+                    <div class="bg-black/40 border border-white/5 rounded-xl p-3 space-y-1">
+                        <div class="font-bold text-purple-400" data-i18n="htpStep3Title">3. Claim BINGO & Win Prize</div>
+                        <p data-i18n="htpStep3Desc">Complete a winning pattern or line and hit the BINGO button to claim the accumulated Derash cash prize directly to your wallet!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Bottom Sticky Navigation Bar -->
+    <nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 bg-[#0f0724]/95 backdrop-blur-md border-t border-white/10 px-4 py-2 flex justify-between items-center text-xs text-gray-400 z-40 max-w-md mx-auto">
+        <button onclick="switchTab('game'); playSound('click');" class="nav-item flex flex-col items-center space-y-1 text-amber-400 font-bold" data-tab="game">
+            <span class="text-lg">🎲</span>
+            <span data-i18n="navGame">Game</span>
+        </button>
+        <button onclick="switchTab('howto'); playSound('click');" class="nav-item flex flex-col items-center space-y-1 hover:text-white transition" data-tab="howto">
+            <span class="text-lg">📖</span>
+            <span data-i18n="navHowTo">Guide</span>
+        </button>
+        <button onclick="switchTab('history'); playSound('click');" class="nav-item flex flex-col items-center space-y-1 hover:text-white transition" data-tab="history">
+            <span class="text-lg">🕒</span>
+            <span data-i18n="navHistory">History</span>
+        </button>
+        <button onclick="switchTab('wallet'); playSound('click');" class="nav-item flex flex-col items-center space-y-1 hover:text-white transition" data-tab="wallet">
+            <span class="text-lg">👛</span>
+            <span data-i18n="navPocket">Pocket</span>
+        </button>
+        <button onclick="switchTab('profile'); playSound('click');" class="nav-item flex flex-col items-center space-y-1 hover:text-white transition" data-tab="profile">
+            <span class="text-lg">👤</span>
+            <span data-i18n="navProfile">Profile</span>
+        </button>
+    </nav>
+
+    <!-- Comprehensive JavaScript Engine -->
+    <script>
+        let tg = window.Telegram?.WebApp;
+        if (tg) { tg.expand(); }
+
+        let userBalance = 340;
+        let currentStake = 10;
+        let selectedCards = new Set([42]);
+        let totalCards = 500;
+        let activeCardNum = 42;
+        let roundCounter = 1042;
+        
+        let isAutoBotActive = true;
+        let isAutoDaubActive = true;
+        let botInterval = null;
+        let calledNumbersHistory = [];
+        let availableBingoPool = [];
+        let currentBoardValues = [];
+        let manualDaubedCells = new Set();
+        let currentLang = 'en';
+        let isAudioEnabled = true;
+
+        // --- Multi-Language Translations ---
+        const translations = {
+            en: {
+                appTitle: "Online Bingo Center",
+                bingoWinnerTitle: "BINGO WINNER!",
+                bingoWinnerSubtitle: "The round has been successfully claimed!",
+                winnerNameLabel: "Winner Name",
+                winningCardLabel: "Winning Card",
+                prizeWonLabel: "Prize Won",
+                patternLabel: "Winning Pattern",
+                playNextRoundBtn: "Play Next Round ➔",
+                loginSubtitle: "Log in to start winning BINGO!",
+                joinGameBtn: "Join Game",
+                noAccountText: "Don't have an account?",
+                registerNowText: "Register Now",
+                telegramAuthText: "Continue with Telegram",
+                welcomeHeaderTitle: "Online Bingo Center Arena",
+                welcomeHeaderDesc: "Experience the ultimate multi-language live bingo game in Ethiopia. Pick your cards, watch the automated numbers call out live, and claim your massive derash prizes instantly!",
+                chooseStakeTitle: "Choose Your Stake",
+                play10Btn: "Play 10 ETB",
+                activePlayersLabel: "Players",
+                gamesPlayedLabel: "Games",
+                winnersTodayLabel: "Winners",
+                selectCardsTitle: "Select Bingo Cards",
+                stakePrefix: "Stake:",
+                clearBtn: "Clear",
+                confirmJoinMatch: "Confirm & Join Match",
+                roomPlayersLabel: "Players",
+                roomBetLabel: "Bet",
+                roomDerashLabel: "Derash Prize",
+                bingoClaimBtn: "🎉 BINGO!",
+                leaveMatchBtn: "➔ LEAVE",
+                refreshBtn: "↻ REFRESH",
+                matchHistoryTitle: "Match History Log",
+                pastRoundsSubtitle: "Past Rounds",
+                walletTabDeposit: "Deposit",
+                walletTabWithdraw: "Withdraw",
+                walletTabHistory: "History",
+                paymentDetailsTitle: "Payment Details",
+                paymentDetailsSubtitle: "Please transfer the amount to one of the following accounts:",
+                accountNameLabel: "Account Name:",
+                accountNumberLabel: "Account Number:",
+                withdrawFundsTitle: "Withdraw Funds",
+                payoutMethodLabel: "Select Payout Method",
+                accPhoneLabel: "Account / Phone Number",
+                amountEtbLabel: "Amount (ETB)",
+                submitWithdrawalBtn: "Submit Withdrawal Request",
+                transactionLogsTitle: "Transaction Logs",
+                vipPlayerBadge: "VIP Player",
+                profileBalanceLabel: "Balance",
+                profileVictoriesLabel: "Victories",
+                profileWinRateLabel: "Win Rate",
+                menuLanguage: "Language",
+                menuSecurity: "Security & Password",
+                menuLogout: "Log Out Account",
+                howToPlayTitle: "How to Play Ethio Bingo",
+                htpStep1Title: "1. Select Your Cards & Stake",
+                htpStep1Desc: "Choose your betting stake (e.g., 10 ETB) and pick your preferred bingo card numbers from 1 to 500.",
+                htpStep2Title: "2. Automated Number Calling",
+                htpStep2Desc: "Numbers from 1 to 75 are called live on your screen. The auto-daubing system marks matches on your board instantly.",
+                htpStep3Title: "3. Claim BINGO & Win Prize",
+                htpStep3Desc: "Complete a winning pattern or line and hit the BINGO button to claim the accumulated Derash cash prize directly to your wallet!",
+                navGame: "Game",
+                navHowTo: "Guide",
+                navHistory: "History",
+                navPocket: "Pocket",
+                navProfile: "Profile"
+            },
+            am: {
+                appTitle: "ኦንላይን ቢንጎ ማዕከል",
+                bingoWinnerTitle: "የቢንጎ አሸናፊ!",
+                bingoWinnerSubtitle: "ዙሩ በተሳካ ሁኔታ ተጠናቋል!",
+                winnerNameLabel: "ያሸናፊው ስም",
+                winningCardLabel: "ያሸነፈው ካርድ",
+                prizeWonLabel: "የተሸለመው ሽልማት",
+                patternLabel: "ያሸነፈበት ቅርጽ",
+                playNextRoundBtn: "ቀጣይ ዙር ተጫወት ➔",
+                loginSubtitle: "ቢንጎን አሸንፈው ለመጀመር ይግቡ!",
+                joinGameBtn: "ወደ ጨዋታው ግባ",
+                noAccountText: "አካውንት የለዎትም?",
+                registerNowText: "አሁኑኑ ይመዝገቡ",
+                telegramAuthText: "በቴሌግራም ይቀጥሉ",
+                welcomeHeaderTitle: "የኢትዮ ቢንጎ ማዕከል አሬና",
+                welcomeHeaderDesc: "በኢትዮጵያ ውስጥ የሚወደዱትን የብዙ ቋንቋዎች የቀጥታ ቢንጎ ጨዋታ ይለማመዱ። ካርዶችዎን ይምረጡ፣ ቁጥሮች ሲጠሩ ይመልከቱ እና ትልቅ የድራሽ ሽልማት ያግኙ!",
+                chooseStakeTitle: "መወራረጃ ይምረጡ",
+                play10Btn: "10 ብር ተጫወት",
+                activePlayersLabel: "ተጫዋቾች",
+                gamesPlayedLabel: "ጨዋታዎች",
+                winnersTodayLabel: "አሸናፊዎች",
+                selectCardsTitle: "የቢንጎ ካርዶችን ይምረጡ",
+                stakePrefix: "ውርርድ:",
+                clearBtn: "አጸዳ",
+                confirmJoinMatch: "አረጋግጠው ጨዋታውን ይቀላቀሉ",
+                roomPlayersLabel: "ተጫዋቾች",
+                roomBetLabel: "ውርርድ",
+                roomDerashLabel: "ድራሽ",
+                bingoClaimBtn: "🎉 ቢንጎ!",
+                leaveMatchBtn: "➔ ውጣ",
+                refreshBtn: "↻ አድስ",
+                matchHistoryTitle: "የጨዋታ ታሪክ ማስታወሻ",
+                pastRoundsSubtitle: "ያለፉ ዙሮች",
+                walletTabDeposit: "ገንዘብ አስገባ",
+                walletTabWithdraw: "ገንዘብ አውጣ",
+                walletTabHistory: "ታሪክ",
+                paymentDetailsTitle: "የክፍያ ዝርዝሮች",
+                paymentDetailsSubtitle: "እባክዎ ገንዘቡን ከሚከተሉት የባንክ አካውንቶች ወደ አንዱ ያስተላልፉ:",
+                accountNameLabel: "የአካውንት ስም:",
+                accountNumberLabel: "የአካውንት ቁጥር:",
+                withdrawFundsTitle: "ገንዘብ ማውጣት",
+                payoutMethodLabel: "የመቀበያ መንገድ ይምረጡ",
+                accPhoneLabel: "የባንክ አካውንት / ስልክ ቁጥር",
+                amountEtbLabel: "መጠን (ብር)",
+                submitWithdrawalBtn: "የማውጣት ጥያቄ ላክ",
+                transactionLogsTitle: "የግንኙነት ታሪኮች",
+                vipPlayerBadge: "ቪአይፒ ተጫዋች",
+                profileBalanceLabel: "ቀሪ ሂሳብ",
+                profileVictoriesLabel: "ድሎች",
+                profileWinRateLabel: "የማሸነፍ መጠን",
+                menuLanguage: "ቋንቋ",
+                menuSecurity: "ደህንነት እና የይለፍ ቃል",
+                menuLogout: "ከአካውንት ውጣ",
+                howToPlayTitle: "እንዴት እንደሚጫወቱ",
+                htpStep1Title: "1. ካርዶችን እና ውርርድ ይምረጡ",
+                htpStep1Desc: "የውርርድ መጠንዎን ይምረጡ (ለምሳሌ 10 ብር) እና ከ 1 እስከ 500 ያሉትን የቢንጎ ካርዶች ይምረጡ።",
+                htpStep2Title: "2. አውቶማቲክ ቁጥር ጥሪ",
+                htpStep2Desc: "ከ 1 እስከ 75 ያሉት ቁጥሮች በቀጥታ ይጠራሉ። ሲስተሙ በቦርድዎ ላይ ያሉትን ቁጥሮች በራሱ ምልክት ያደርጋል።",
+                htpStep3Title: "3. ቢንጎ በማለት ሽልማቱን ውሰዱ",
+                htpStep3Desc: "መስመር በማጠናቀቅ የቢንጎ ቁልፍን በመጫን የተከማቸውን የድራሽ ገንዘብ ወደ ኪስዎ ያስገቡ!",
+                navGame: "ጨዋታ",
+                navHowTo: "መመሪያ",
+                navHistory: "ታሪክ",
+                navPocket: "ኪስ",
+                navProfile: "መገለጫ"
+            },
+            tg: {
+                appTitle: "ኦንላይን ቢንጎ ማእኸል",
+                bingoWinnerTitle: "ዕድለኛ ቢንጎ!",
+                bingoWinnerSubtitle: "እቲ ዙር ብዕዉት ተዛዚሙ!",
+                winnerNameLabel: "ሽም ዓወት",
+                winningCardLabel: "ዝሰዓረ ካርድ",
+                prizeWonLabel: "ዝተረኽበ ሽልማት",
+                patternLabel: "ዝሰዓረሉ ቅርጺ",
+                playNextRoundBtn: "ቀፃሊ ዙር ፃወት ➔",
+                loginSubtitle: "ቢንጎ ንምጅማር እተዉ!",
+                joinGameBtn: "ናብ ጸወታ እተዉ",
+                noAccountText: "ሕሳብ የብለኩምን?",
+                registerNowText: "ሕጂ ተመዝገቡ",
+                telegramAuthText: "ብቴሌግራም ቀፅል",
+                welcomeHeaderTitle: "ማዕከል ቢንጎ ኢትዮ",
+                welcomeHeaderDesc: "ናይ ቀጥታ ቢንጎ ጸወታ ብብዙሓት ቋንቋዎች ተጠቀሙ። ካርዲታትኩም መረጹ፣ ቁጽሪ ክጽዋዕ እንከሎ ተከታተሉ!",
+                chooseStakeTitle: "መወራረዲ ሕረዩ",
+                play10Btn: "10 ብር ፃወት",
+                activePlayersLabel: "ተጻወቲ",
+                gamesPlayedLabel: "ጸወታ",
+                winnersTodayLabel: "ዓወትቲ",
+                selectCardsTitle: "ካርዲታት ቢንጎ ሕረዩ",
+                stakePrefix: "ውርርድ:",
+                clearBtn: "ኣጽርይ",
+                confirmJoinMatch: "ኣረጋጊጽካ ጸወታ ሓወስ",
+                roomPlayersLabel: "ተጻወቲ",
+                roomBetLabel: "ውርርድ",
+                roomDerashLabel: "ድራሽ",
+                bingoClaimBtn: "🎉 ቢንጎ!",
+                leaveMatchBtn: "➔ ውጻእ",
+                refreshBtn: "↻ አሕድስ",
+                matchHistoryTitle: "ታሪክ ጸወታ",
+                pastRoundsSubtitle: "ዝሓለፉ ዙራት",
+                walletTabDeposit: "ገንዘብ ኣእትዉ",
+                walletTabWithdraw: "ገንዘብ ኣውጽእ",
+                walletTabHistory: "ታሪክ",
+                paymentDetailsTitle: "ዝርዝር ክፍያ",
+                paymentDetailsSubtitle: "በጃኹም ገንዘብ ናብዚ ሕሳብ ኣሰጋገሩ:",
+                accountNameLabel: "ሽም ሕሳብ:",
+                accountNumberLabel: "ቁጽሪ ሕሳብ:",
+                withdrawFundsTitle: "ገንዘብ ምውጻእ",
+                payoutMethodLabel: "ናይ ምውጻእ መገዲ ሕረዩ",
+                accPhoneLabel: "ቁጽሪ ሕሳብ / ስልኪ",
+                amountEtbLabel: " መጠን (ብር)",
+                submitWithdrawalBtn: "ሕቶ ምውጻእ ልኣኽ",
+                transactionLogsTitle: "ታሪክ ትራንዛክሽን",
+                vipPlayerBadge: "ቪአይፒ ተጻዋታይ",
+                profileBalanceLabel: "ዝተረፈ",
+                profileVictoriesLabel: "ዓወት",
+                profileWinRateLabel: "መጠኑ ዓወት",
+                menuLanguage: "ቋንቋ",
+                menuSecurity: "ጸጥታን ፓስዎርድን",
+                menuLogout: "ካብ ሕሳብ ውጻእ",
+                howToPlayTitle: "ከመይ ኢልካ ትጻወት",
+                htpStep1Title: "1. ካርዲታትን ውርርድን ሕረዩ",
+                htpStep1Desc: "መወራረዲ መጠንኩም (ንብነት 10 ብር) መረጹ፣ ካብ 1 ክሳብ 500 ዘሎ ካርዲታት ውሰዱ።",
+                htpStep2Title: "2. አውቶማቲክ ቁጽሪ ጸዋዒ",
+                htpStep2Desc: "ቁጽሪ ካብ 1 ክሳብ 75 ይጽዋዕ። ሲስተም ብባዕሉ ኣብ ቦርድኩም ምልክት ይገብር።",
+                htpStep3Title: "3. ቢንጎ ኢልካ ሽልማት ውሰድ",
+                htpStep3Desc: "መስመር ምስ ዛዘምካ ናይ ቢንጎ ቁልፍ ጠዊቕካ ድራሽ ናብ ኪስኩም ኣእትዉ!",
+                navGame: "ጸወታ",
+                navHowTo: "መምርሒ",
+                navHistory: "ታሪክ",
+                navPocket: "ኪስ",
+                navProfile: "መገለጺ"
+            },
+            om: {
+                appTitle: "Wiirtuu Bingo Toora Intarneetii",
+                bingoWinnerTitle: "MO’ATAA BINGO!",
+                bingoWinnerSubtitle: "Naannoon kun milkaa’inaan xumurameera!",
+                winnerNameLabel: "Maqaa Mo’ataa",
+                winningCardLabel: "Kaardii Mo’ate",
+                prizeWonLabel: "Badhaasa Argate",
+                patternLabel: "Bifa Mo’ichaa",
+                playNextRoundBtn: "Naannoo Itti Aanu Taphadhu ➔",
+                loginSubtitle: "BINGO injifachuuf seensaa!",
+                joinGameBtn: "Taphaatti Makami",
+                noAccountText: "Herrega hin qabduu?",
+                registerNowText: "Amma Galmaa’aa",
+                telegramAuthText: "Telegram-iin itti fufi",
+                welcomeHeaderTitle: "Dirree BINGO Itoophiyaa",
+                welcomeHeaderDesc: "Tapha biingoo afaanota hedduun qophaa'e kana ilaala. Kaardii filadhaa, lakkoofsa ofiin waamamu hordofaa badhaasa guddaa argadhaa!",
+                chooseStakeTitle: "Qooda Keessan Filadhaa",
+                play10Btn: "10 Birrii Taphadhu",
+                activePlayersLabel: "Taphattoota",
+                gamesPlayedLabel: "Taphoota",
+                winnersTodayLabel: "Mo’attoota",
+                selectCardsTitle: "Kaardiiwwan Bingo Filadhaa",
+                stakePrefix: "Qooda:",
+                clearBtn: "Haquu",
+                confirmJoinMatch: "Mirkaneessitanii Taphaatti Makamaa",
+                roomPlayersLabel: "Taphattoota",
+                roomBetLabel: "Bet",
+                roomDerashLabel: "Derash",
+                bingoClaimBtn: "🎉 BINGO!",
+                leaveMatchBtn: "➔ BA’I",
+                refreshBtn: "↻ HAAROMSI",
+                matchHistoryTitle: "Seenaa Taphoota Darban",
+                pastRoundsSubtitle: "Naannoo Darban",
+                walletTabDeposit: "Galchuu",
+                walletTabWithdraw: "Baasuu",
+                walletTabHistory: "Seenaa",
+                paymentDetailsTitle: "Bal’ina Kaffaltii",
+                paymentDetailsSubtitle: "Maaloo maallaqa kana herrega armaan gadiitti dabarsaa:",
+                accountNameLabel: "Maqaa Herregichaa:",
+                accountNumberLabel: "Lakkoofsa Herregaa:",
+                withdrawFundsTitle: "Maallaqa Baasuu",
+                payoutMethodLabel: "Mala Baasii Filadhaa",
+                accPhoneLabel: "Lakkoofsa Herregaa / Bilbilaa",
+                amountEtbLabel: "Hanga (Birrii)",
+                submitWithdrawalBtn: "Gaaffii Baasii Ergi",
+                transactionLogsTitle: "Seenaa Tranajakshinii",
+                vipPlayerBadge: "Taphatoota VIP",
+                profileBalanceLabel: "Haftee",
+                profileVictoriesLabel: "Mo’icha",
+                profileWinRateLabel: "Sadarkaa",
+                menuLanguage: "Afaan",
+                menuSecurity: "Eegumsaa fi Jecha Darbiisaa",
+                menuLogout: "Ba’uu",
+                howToPlayTitle: "Akkamitti Taphachuu Dandeessu",
+                htpStep1Title: "1. Kaardiiwwan fi Qooda Filadhaa",
+                htpStep1Desc: "Hanga qoodaa filadhaa (fakkeenyaaf 10 Birrii) kaardiis 1 hanga 500 jiran keessaa filadhaa.",
+                htpStep2Title: "2. Waamicha Lakkoofsaa Of-umaan",
+                htpStep2Desc: "Lakkoofsi 1 hanga 75 jiran ni waamamu. Sirnichis kaardii keessan irratti ofiin mallattoo godha.",
+                htpStep3Title: "3. BINGO Jedhaa Badhaasa Fudhachuu",
+                htpStep3Desc: "Sarara guutuun furtuu BINGO tuqaa maallaqa Derash walitti qabame gara qabeenya keessaniitti galchuu!",
+                navGame: "Tapha",
+                navHowTo: "Qajeelfama",
+                navHistory: "Seenaa",
+                navPocket: "Qabeenya",
+                navProfile: "Profaayilii"
+            }
+        };
+
+        // --- Web Audio API Synthesizer & Speech ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type, letter, number) {
+            if (!isAudioEnabled || !audioCtx) return;
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            const now = audioCtx.currentTime;
+
+            if (type === 'click') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.05);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            } else if (type === 'number') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(783.99, now + 0.08);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                osc.start(now);
+                osc.stop(now + 0.22);
+
+                // Speech synthesis
+                if ('speechSynthesis' in window && letter && number) {
+                    try {
+                        window.speechSynthesis.cancel();
+                        const utterance = new SpeechSynthesisUtterance(`${letter}, ${number}`);
+                        utterance.rate = 1.1;
+                        window.speechSynthesis.speak(utterance);
+                    } catch(e) {}
+                }
+            } else if (type === 'win') {
+                try {
+                    if (window.confetti) {
+                        window.confetti({
+                            particleCount: 80,
+                            spread: 70,
+                            origin: { y: 0.6 }
+                        });
+                    }
+                } catch(e) {}
+
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    g.gain.setValueAtTime(0.2, now + idx * 0.1);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.4);
+                    o.start(now + idx * 0.1);
+                    o.stop(now + idx * 0.1 + 0.4);
+                });
+            }
+        }
+
+        function toggleAudio() {
+            isAudioEnabled = !isAudioEnabled;
+            document.getElementById('audio-toggle-btn').innerText = isAudioEnabled ? '🔊' : '🔇';
+            showToast(isAudioEnabled ? 'Sound Enabled' : 'Sound Muted');
+        }
+
+        function showToast(text) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-text').innerText = text;
+            banner.classList.remove('hidden');
+            setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3000);
+        }
+
+        function changeLanguage(lang) {
+            currentLang = lang;
+            document.getElementById('global-lang-select').value = lang;
+            document.querySelectorAll('.profile-lang-dropdown').forEach(el => el.value = lang);
+
+            const dict = translations[lang] || translations['en'];
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (dict[key]) {
+                    el.innerText = dict[key];
+                }
+            });
+        }
+
+        let gameHistoryLog = [
+            { round: 1041, winner: "Samrawit L.", card: 124, stake: 10, prize: 540, time: "10 mins ago" },
+            { round: 1040, winner: "Kidus W.", card: 89, stake: 10, prize: 620, time: "25 mins ago" },
+            { round: 1039, winner: "Henok M.", card: 312, stake: 10, prize: 480, time: "42 mins ago" },
+            { round: 1038, winner: "Tigist A.", card: 45, stake: 10, prize: 710, time: "1 hour ago" }
+        ];
+
+        let walletTransactions = [
+            { type: 'deposit', amount: 250, desc: 'Telebirr • Ref: TXN94821', time: 'Today, 14:20' },
+            { type: 'stake', amount: 50, desc: 'Match #1041 (5 Cards)', time: 'Yesterday' },
+            { type: 'win', amount: 656, desc: 'Derash Prize Victory', time: '2 days ago' }
+        ];
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const grid = document.getElementById('cards-grid');
+            let html = '';
+            for (let i = 1; i <= totalCards; i++) {
+                html += `
+                    <button type="button" onclick="toggleCard(${i}); playSound('click');" id="card-btn-${i}" 
+                        class="card-tile bg-black/40 border border-white/10 hover:border-amber-400/50 rounded-lg py-2.5 text-xs font-semibold text-gray-300 transition">
+                        #${i}
+                    </button>
+                `;
+            }
+            grid.innerHTML = html;
+            updateBalanceDisplay();
+            renderHistoryUI();
+            renderWalletTransactions();
+        });
+
+        function updateBalanceDisplay() {
+            document.getElementById('header-balance-val').innerText = userBalance;
+            document.getElementById('wallet-balance-val').innerText = userBalance;
+            document.getElementById('profile-balance-val').innerText = `${userBalance} ETB`;
+        }
+
+        function renderHistoryUI() {
+            const container = document.getElementById('history-list-container');
+            if (gameHistoryLog.length === 0) {
+                container.innerHTML = `<div class="text-center text-xs text-gray-400 py-10">No game history recorded.</div>`;
+                return;
+            }
+            let html = '';
+            gameHistoryLog.forEach(item => {
+                html += `
+                    <div class="bg-black/40 border border-white/5 rounded-xl p-3 flex items-center justify-between">
+                        <div class="space-y-0.5">
+                            <div class="flex items-center space-x-2">
+                                <span class="font-black text-amber-400 text-xs">Round #${item.round}</span>
+                                <span class="text-[10px] bg-white/10 px-2 py-0.5 rounded text-gray-300">${item.time}</span>
+                            </div>
+                            <div class="text-xs text-white">Winner: <span class="font-bold text-cyan-300">${item.winner}</span> (Card #${item.card})</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs font-black text-emerald-400">+${item.prize} ETB</div>
+                            <div class="text-[10px] text-gray-400">Stake: ${item.stake} ETB</div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderWalletTransactions() {
+            const container = document.getElementById('wallet-tx-list');
+            let html = '';
+            walletTransactions.forEach(tx => {
+                const isPos = tx.type === 'deposit' || tx.type === 'win';
+                html += `
+                    <div class="bg-black/40 border border-white/5 rounded-xl p-3 flex justify-between items-center">
+                        <div>
+                            <div class="font-bold ${isPos ? 'text-emerald-400' : 'text-amber-400'}">${isPos ? '+' : '-'}${tx.amount} ETB</div>
+                            <div class="text-[10px] text-gray-400">${tx.desc}</div>
+                        </div>
+                        <div class="text-[10px] text-gray-400">${tx.time}</div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function getBingoLetter(num) {
+            if (num <= 15) return 'B';
+            if (num <= 30) return 'I';
+            if (num <= 45) return 'N';
+            if (num <= 60) return 'G';
+            return 'O';
+        }
+
+        function generateDeterministicCard(seed) {
+            let s = seed % 2147483647;
+            if (s <= 0) s += 2147483646;
+            function rng() {
+                s = (s * 16807) % 2147483647;
+                return (s - 1) / 2147483646;
+            }
+            function getUnique(min, max, count) {
+                let pool = [];
+                for (let i = min; i <= max; i++) pool.push(i);
+                for (let i = pool.length - 1; i > 0; i--) {
+                    let j = Math.floor(rng() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+                return pool.slice(0, count);
+            }
+            const colB = getUnique(1, 15, 5);
+            const colI = getUnique(16, 30, 5);
+            const colN = getUnique(31, 45, 5);
+            const colG = getUnique(46, 60, 5);
+            const colO = getUnique(61, 75, 5);
+
+            let grid = [];
+            for (let r = 0; r < 5; r++) {
+                grid.push([colB[r], colI[r], r === 2 ? 0 : colN[r], colG[r], colO[r]]);
+            }
+            return grid;
+        }
+
+        function renderBoardUI() {
+            const boardContainer = document.getElementById('bingo-board-grid');
+            let boardHtml = '';
+            
+            for (let r = 0; r < 5; r++) {
+                for (let c = 0; c < 5; c++) {
+                    let val = currentBoardValues[r][c];
+                    let isCenter = r === 2 && c === 2;
+                    let isCalled = calledNumbersHistory.includes(val);
+                    let isDaubed = isCenter || (isAutoDaubActive ? isCalled : manualDaubedCells.has(val));
+
+                    let cellClass = "bg-black/50 border border-white/10 text-gray-200";
+                    if (isCenter) {
+                        cellClass = "bg-emerald-600 text-white font-black";
+                    } else if (isDaubed) {
+                        cellClass = "daubed-cell";
+                    }
+
+                    boardHtml += `
+                        <button type="button" onclick="handleCellClick(${val}, ${isCenter})" 
+                            class="h-8 rounded-lg flex items-center justify-center text-[11px] font-black transition ${cellClass}">
+                            ${isCenter ? '<span class="text-[9px] uppercase">FREE</span>' : val}
+                        </button>
+                    `;
+                }
+            }
+            boardContainer.innerHTML = boardHtml;
+            checkBoardPatterns();
+        }
+
+        function handleCellClick(val, isCenter) {
+            if (isAutoDaubActive || isCenter) return;
+            playSound('click');
+            if (manualDaubedCells.has(val)) {
+                manualDaubedCells.delete(val);
+            } else {
+                manualDaubedCells.add(val);
+            }
+            renderBoardUI();
+        }
+
+        function toggleDaubMode() {
+            isAutoDaubActive = !isAutoDaubActive;
+            const btn = document.getElementById('daub-mode-btn');
+            if (isAutoDaubActive) {
+                btn.className = "text-[9px] text-emerald-300 font-bold bg-emerald-500/20 border border-emerald-500/40 px-1.5 py-0.5 rounded-full";
+                btn.innerText = "Auto-Daubing";
+            } else {
+                btn.className = "text-[9px] text-amber-300 font-bold bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 rounded-full";
+                btn.innerText = "Manual Daubing";
+            }
+            renderBoardUI();
+        }
+
+        function checkBoardPatterns() {
+            let badge = document.getElementById('live-pattern-badge');
+            // Check row matches
+            for (let r = 0; r < 5; r++) {
+                let rowFull = true;
+                for (let c = 0; c < 5; c++) {
+                    let v = currentBoardValues[r][c];
+                    if (r === 2 && c === 2) continue;
+                    if (!calledNumbersHistory.includes(v)) {
+                        rowFull = false;
+                        break;
+                    }
+                }
+                if (rowFull) {
+                    badge.classList.remove('hidden');
+                    return;
+                }
+            }
+            badge.classList.add('hidden');
+        }
+
+        function startBotGameLoop() {
+            availableBingoPool = Array.from({length: 75}, (_, i) => i + 1);
+            availableBingoPool.sort(() => Math.random() - 0.5);
+            calledNumbersHistory = [];
+            manualDaubedCells.clear();
+
+            if (botInterval) clearInterval(botInterval);
+
+            if (isAutoBotActive) {
+                botInterval = setInterval(() => {
+                    executeNextBallCall();
+                }, 2200);
+            }
+        }
+
+        function executeNextBallCall() {
+            if (availableBingoPool.length === 0) {
+                if (botInterval) clearInterval(botInterval);
+                return;
+            }
+            let nextNum = availableBingoPool.pop();
+            let letter = getBingoLetter(nextNum);
+            calledNumbersHistory.unshift(nextNum);
+            
+            playSound('number', letter, nextNum);
+
+            document.getElementById('current-call-letter').innerText = letter;
+            document.getElementById('current-call-num').innerText = nextNum;
+            document.getElementById('called-count-text').innerText = `${calledNumbersHistory.length}/75`;
+
+            for (let i = 0; i < 4; i++) {
+                let el = document.getElementById(`recent-${i}`);
+                if (calledNumbersHistory[i] !== undefined) {
+                    el.innerText = calledNumbersHistory[i];
+                    el.style.display = 'flex';
+                } else {
+                    el.innerText = '-';
+                }
+            }
+
+            renderBoardUI();
+
+            if (calledNumbersHistory.length === 16) {
+                triggerRandomWinnerAnnouncement();
+            }
+        }
+
+        function manualCallNextBall() {
+            executeNextBallCall();
+        }
+
+        function triggerRandomWinnerAnnouncement() {
+            if (botInterval) clearInterval(botInterval);
+            playSound('win');
+            
+            const mockNames = ["Dawit M.", "Aman T.", "Bethelhem K.", "Yared B.", "Kalkidan S.", "Ermias G."];
+            let randomWinner = mockNames[Math.floor(Math.random() * mockNames.length)];
+            let winningCard = activeCardNum || 42;
+            let prizePool = Math.round(84 * currentStake * 0.8);
+
+            roundCounter++;
+            userBalance += prizePool;
+            updateBalanceDisplay();
+
+            gameHistoryLog.unshift({
+                round: roundCounter,
+                winner: randomWinner,
+                card: winningCard,
+                stake: currentStake,
+                prize: prizePool,
+                time: "Just now"
+            });
+            renderHistoryUI();
+
+            document.getElementById('winner-name-text').innerText = randomWinner;
+            document.getElementById('winner-card-text').innerText = `#${winningCard}`;
+            document.getElementById('winner-prize-text').innerText = `+${prizePool} ETB`;
+            document.getElementById('winner-modal').classList.remove('hidden');
+        }
+
+        function claimBingo() {
+            triggerRandomWinnerAnnouncement();
+        }
+
+        function startNewRound() {
+            document.getElementById('winner-modal').classList.add('hidden');
+            currentBoardValues = generateDeterministicCard(activeCardNum);
+            renderBoardUI();
+            startBotGameLoop();
+        }
+
+        function toggleAutoBot() {
+            isAutoBotActive = !isAutoBotActive;
+            document.getElementById('auto-state-icon').innerText = isAutoBotActive ? '⏸️' : '▶️';
+            document.getElementById('auto-state-text').innerText = isAutoBotActive ? 'Auto ON' : 'Auto OFF';
+
+            if (isAutoBotActive) {
+                startBotGameLoop();
+            } else {
+                if (botInterval) clearInterval(botInterval);
+            }
+        }
+
+        function togglePassword() {
+            const pwdField = document.getElementById('password-field');
+            pwdField.type = pwdField.type === 'password' ? 'text' : 'password';
+        }
+
+        function handleLogin(event) {
+            event.preventDefault();
+            document.getElementById('login-view').classList.add('hidden');
+            document.getElementById('dashboard-view').classList.remove('hidden');
+            document.getElementById('back-btn').classList.remove('hidden');
+            showToast("Welcome back to Online Bingo!");
+        }
+
+        function handleTelegramAuth() {
+            handleLogin({ preventDefault: () => {} });
+        }
+
+        function handleLogoutUser() {
+            document.getElementById('profile-view').classList.add('hidden');
+            document.getElementById('login-view').classList.remove('hidden');
+            document.getElementById('back-btn').classList.add('hidden');
+            showToast("Logged out successfully");
+        }
+
+        function openCardSelection(stake) {
+            currentStake = stake;
+            document.getElementById('selected-stake-label').innerText = `${stake} ETB`;
+            document.getElementById('dashboard-view').classList.add('hidden');
+            document.getElementById('cards-view').classList.remove('hidden');
+            updateSelectionUI();
+        }
+
+        function toggleCard(cardNum) {
+            if (selectedCards.has(cardNum)) {
+                selectedCards.delete(cardNum);
+            } else {
+                selectedCards.add(cardNum);
+            }
+            const btn = document.getElementById(`card-btn-${cardNum}`);
+            if (selectedCards.has(cardNum)) {
+                btn.className = "card-tile bg-emerald-600 border border-emerald-400 text-white rounded-lg py-2.5 text-xs font-bold shadow-md scale-95";
+            } else {
+                btn.className = "card-tile bg-black/40 border border-white/10 hover:border-amber-400/50 rounded-lg py-2.5 text-xs font-semibold text-gray-300 transition";
+            }
+            updateSelectionUI();
+        }
+
+        function quickPick(count) {
+            selectedCards.clear();
+            while (selectedCards.size < count) {
+                let r = Math.floor(Math.random() * totalCards) + 1;
+                selectedCards.add(r);
+            }
+            for (let i = 1; i <= totalCards; i++) {
+                const btn = document.getElementById(`card-btn-${i}`);
+                if (btn) {
+                    if (selectedCards.has(i)) {
+                        btn.className = "card-tile bg-emerald-600 border border-emerald-400 text-white rounded-lg py-2.5 text-xs font-bold shadow-md scale-95";
+                    } else {
+                        btn.className = "card-tile bg-black/40 border border-white/10 hover:border-amber-400/50 rounded-lg py-2.5 text-xs font-semibold text-gray-300 transition";
+                    }
+                }
+            }
+            updateSelectionUI();
+        }
+
+        function updateSelectionUI() {
+            const count = selectedCards.size;
+            document.getElementById('selected-count').innerText = `${count} Selected`;
+            document.getElementById('total-stake-btn').innerText = `${count * currentStake} ETB`;
+        }
+
+        function clearSelectedCards() {
+            selectedCards.clear();
+            for (let i = 1; i <= totalCards; i++) {
+                const btn = document.getElementById(`card-btn-${i}`);
+                if (btn) {
+                    btn.className = "card-tile bg-black/40 border border-white/10 hover:border-amber-400/50 rounded-lg py-2.5 text-xs font-semibold text-gray-300 transition";
+                }
+            }
+            updateSelectionUI();
+            document.getElementById('card-search').value = '';
+            filterCards();
+        }
+
+        function filterCards() {
+            const query = document.getElementById('card-search').value.trim();
+            for (let i = 1; i <= totalCards; i++) {
+                const btn = document.getElementById(`card-btn-${i}`);
+                if (btn) {
+                    btn.style.display = (query === '' || i.toString().includes(query)) ? 'block' : 'none';
+                }
+            }
+        }
+
+        function confirmCardSelection() {
+            if (selectedCards.size === 0) {
+                selectedCards.add(42);
+            }
+            const totalCost = selectedCards.size * currentStake;
+            if (userBalance < totalCost) {
+                showToast("Insufficient balance! Please deposit in your Pocket.");
+                switchTab('wallet');
+                return;
+            }
+            userBalance -= totalCost;
+            updateBalanceDisplay();
+
+            walletTransactions.unshift({
+                type: 'stake',
+                amount: totalCost,
+                desc: `Match Stake (${selectedCards.size} Cards)`,
+                time: 'Just now'
+            });
+            renderWalletTransactions();
+
+            const cardArray = Array.from(selectedCards);
+            activeCardNum = cardArray[0];
+
+            // Render Card Switcher Tabs
+            const tabContainer = document.getElementById('multi-card-tabs');
+            if (cardArray.length > 1) {
+                tabContainer.classList.remove('hidden');
+                let tabsHtml = '';
+                cardArray.forEach((cNum, idx) => {
+                    tabsHtml += `
+                        <button onclick="switchActiveCard(${cNum}); playSound('click');" id="card-tab-${cNum}"
+                            class="px-3 py-1 rounded-xl text-xs font-bold shrink-0 ${cNum === activeCardNum ? 'bg-amber-400 text-black' : 'bg-black/40 border border-white/10 text-gray-300'}">
+                            #${cNum}
+                        </button>
+                    `;
+                });
+                tabContainer.innerHTML = tabsHtml;
+            } else {
+                tabContainer.classList.add('hidden');
+            }
+
+            document.getElementById('game-bet-label').innerText = `${currentStake} ETB`;
+            document.getElementById('game-derash-label').innerText = `${Math.round(84 * currentStake * 0.8)} ETB`;
+            document.getElementById('active-card-tag').innerText = `Card #${activeCardNum}`;
+            
+            currentBoardValues = generateDeterministicCard(activeCardNum);
+            renderBoardUI();
+            
+            document.getElementById('cards-view').classList.add('hidden');
+            document.getElementById('game-room-view').classList.remove('hidden');
+            document.getElementById('bottom-nav').classList.add('hidden');
+            document.getElementById('winner-modal').classList.add('hidden');
+            
+            isAutoBotActive = true;
+            startBotGameLoop();
+        }
+
+        function switchActiveCard(cNum) {
+            activeCardNum = cNum;
+            document.querySelectorAll('#multi-card-tabs button').forEach(b => {
+                b.className = "px-3 py-1 rounded-xl text-xs font-bold shrink-0 bg-black/40 border border-white/10 text-gray-300";
+            });
+            const activeBtn = document.getElementById(`card-tab-${cNum}`);
+            if (activeBtn) activeBtn.className = "px-3 py-1 rounded-xl text-xs font-bold shrink-0 bg-amber-400 text-black";
+
+            document.getElementById('active-card-tag').innerText = `Card #${activeCardNum}`;
+            currentBoardValues = generateDeterministicCard(activeCardNum);
+            renderBoardUI();
+        }
+
+        function resetBotGame() {
+            document.getElementById('winner-modal').classList.add('hidden');
+            currentBoardValues = generateDeterministicCard(activeCardNum);
+            renderBoardUI();
+            startBotGameLoop();
+        }
+
+        function leaveGame() {
+            if (botInterval) clearInterval(botInterval);
+            document.getElementById('game-room-view').classList.add('hidden');
+            document.getElementById('dashboard-view').classList.remove('hidden');
+            document.getElementById('bottom-nav').classList.remove('hidden');
+        }
+
+        function goBack() {
+            const cardsView = document.getElementById('cards-view');
+            const dashboardView = document.getElementById('dashboard-view');
+            const gameRoomView = document.getElementById('game-room-view');
+            const walletView = document.getElementById('wallet-view');
+            const profileView = document.getElementById('profile-view');
+            const historyView = document.getElementById('history-view');
+            const howtoView = document.getElementById('howto-view');
+            const backBtn = document.getElementById('back-btn');
+
+            if (!gameRoomView.classList.contains('hidden')) {
+                leaveGame();
+            } else if (!cardsView.classList.contains('hidden')) {
+                cardsView.classList.add('hidden');
+                dashboardView.classList.remove('hidden');
+            } else {
+                walletView.classList.add('hidden');
+                profileView.classList.add('hidden');
+                historyView.classList.add('hidden');
+                howtoView.classList.add('hidden');
+                dashboardView.classList.remove('hidden');
+                backBtn.classList.add('hidden');
+                switchTab('game');
+            }
+        }
+
+        function switchTab(tabName) {
+            document.getElementById('game-room-view').classList.add('hidden');
+            document.getElementById('dashboard-view').classList.add('hidden');
+            document.getElementById('history-view').classList.add('hidden');
+            document.getElementById('cards-view').classList.add('hidden');
+            document.getElementById('wallet-view').classList.add('hidden');
+            document.getElementById('profile-view').classList.add('hidden');
+            document.getElementById('howto-view').classList.add('hidden');
+            document.getElementById('bottom-nav').classList.remove('hidden');
+            document.getElementById('back-btn').classList.remove('hidden');
+
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('text-amber-400', 'font-bold');
+                item.classList.add('text-gray-400');
+            });
+            const activeNav = document.querySelector(`.nav-item[data-tab="${tabName}"]`);
+            if (activeNav) {
+                activeNav.classList.remove('text-gray-400');
+                activeNav.classList.add('text-amber-400', 'font-bold');
+            }
+
+            if (tabName === 'game') {
+                document.getElementById('dashboard-view').classList.remove('hidden');
+                document.getElementById('back-btn').classList.add('hidden');
+            } else if (tabName === 'howto') {
+                document.getElementById('howto-view').classList.remove('hidden');
+            } else if (tabName === 'history') {
+                document.getElementById('history-view').classList.remove('hidden');
+                renderHistoryUI();
+            } else if (tabName === 'wallet') {
+                document.getElementById('wallet-view').classList.remove('hidden');
+            } else if (tabName === 'profile') {
+                document.getElementById('profile-view').classList.remove('hidden');
+            }
+        }
+
+        function switchWalletSubTab(subTab) {
+            ['deposit', 'withdraw', 'whistory'].forEach(t => {
+                document.getElementById(`wcontent-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`wtab-${t}`);
+                btn.className = "py-2.5 rounded-xl font-medium text-xs flex flex-col items-center justify-center space-y-1 bg-black/40 border border-white/10 text-gray-300 hover:text-white";
+            });
+
+            document.getElementById(`wcontent-${subTab}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`wtab-${subTab}`);
+            activeBtn.className = "py-2.5 rounded-xl font-bold text-xs flex flex-col items-center justify-center space-y-1 bg-purple-600 text-white shadow-lg shadow-purple-900/40";
+        }
+
+        function handleDepositSubmit(event) {
+            event.preventDefault();
+            const amt = parseFloat(document.getElementById('deposit-amount-input').value);
+            const ref = document.getElementById('deposit-ref-input').value;
+            userBalance += amt;
+            updateBalanceDisplay();
+            walletTransactions.unshift({
+                type: 'deposit',
+                amount: amt,
+                desc: `Deposit • Ref: ${ref}`,
+                time: 'Just now'
+            });
+            renderWalletTransactions();
+            document.getElementById('deposit-ref-input').value = '';
+            showToast(`Deposit of ${amt} ETB verified successfully!`);
+        }
+
+        function handleWithdrawSubmit(event) {
+            event.preventDefault();
+            const amt = parseFloat(document.getElementById('withdraw-amount').value);
+            const method = document.getElementById('withdraw-method').value;
+            const acc = document.getElementById('withdraw-account').value;
+            if (amt > userBalance) {
+                showToast("Insufficient balance in your wallet!");
+                return;
+            }
+            userBalance -= amt;
+            updateBalanceDisplay();
+            walletTransactions.unshift({
+                type: 'withdrawal',
+                amount: amt,
+                desc: `${method} Payout (${acc})`,
+                time: 'Just now'
+            });
+            renderWalletTransactions();
+            document.getElementById('withdraw-account').value = '';
+            showToast(`Withdrawal request of ${amt} ETB submitted!`);
+        }
+
+        function copyToClipboard(text, msg) {
+            navigator.clipboard.writeText(text);
+            showToast(msg || "Copied to clipboard!");
+        }
+    </script>
+</body>
+</html>
